@@ -4,6 +4,7 @@
 
 - Read `README.md` for the intended behavior. Check `src/pico_bluetooth_display/__init__.py` and `pyproject.toml` for the current host command and packaging configuration. The command is a placeholder, not a firmware entry point.
 - Implement Pico W firmware in `src/firmware/`. Keep host code and dependencies separate in `src/pico_bluetooth_display/`. Use MicroPython-compatible APIs on the board and avoid assuming that desktop Python libraries are available there.
+- Use the existing SPI SSD1309 framebuffer driver in `src/firmware/display.py` for display integration. It is not a complete firmware entry point; wiring and pin assignments remain unconfirmed.
 
 ## Display behavior
 
