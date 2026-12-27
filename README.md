@@ -2,15 +2,15 @@
 
 This project aims to turn a Raspberry Pi Pico W running MicroPython into a Bluetooth display for a PC or smartphone. The client chooses a layout and sends values. The Pico W draws them on a 128 × 64 pixel OLED matrix driven by an SSD1309 controller.
 
-**Status:** The repository contains a MicroPython SSD1309 display driver and a Python package scaffold. The host `pico-bluetooth-display` command prints a greeting. A firmware application, Bluetooth communication, layouts, and client software are not yet implemented.
+**Status:** Firmware and a Windows Bleak demo are implemented. Pairing, wiring and live OLED updates still need hardware verification.
 
 ## Project structure
 
 - `src/firmware/display.py` — MicroPython framebuffer and SSD1309 display driver.
 - `src/firmware/` — location for the Pico W MicroPython firmware.
-- `src/pico_bluetooth_display/` — host-side Python package scaffold.
+- `src/pico_bluetooth_display/` — Windows demo.
 
-## How the display will work
+## How the display works
 
 1. A PC or smartphone connects to the Pico W over Bluetooth and selects a layout.
 2. The layout defines data slots: places on the screen for individual values. The layout controls where and how each value appears.
@@ -25,4 +25,31 @@ The target hardware is a Raspberry Pi Pico W and an SSD1309-based 128 × 64 OLED
 
 `SSD1309(spi, cs, dc, reset)` in `src/firmware/display.py` accepts an SPI object and pin objects, initializes the display, and provides MicroPython `framebuf.FrameBuffer` drawing methods. Draw into its 128 × 64 monochrome framebuffer and call `show()` to send the full buffer to the display. The driver requires MicroPython's `framebuf` and `time.sleep_ms`; it is not the host command or a complete firmware entry point.
 
-The Bluetooth message format and firmware installation steps are not yet defined. The Python version in `pyproject.toml` applies to the host package, not to MicroPython on the board. Hardware operation has not been verified here.
+The example `main.py` uses SPI0 GP18 SCK, GP19 MOSI, GP17 CS, GP20 DC and GP21 reset. GP16 is reserved for MISO but left unconnected. Check your module's power requirements, common ground and pin assignments before connecting.
+
+Flash current Pico W MicroPython. From the repository root in PowerShell with the board attached over USB, install the full `aioble` package and copy the firmware:
+
+```powershell
+python -m pip install mpremote
+mpremote mip install aioble
+mpremote fs cp -r src/firmware :
+mpremote fs cp src/firmware/main.py :main.py
+mpremote reset
+```
+
+Keep `bluetooth.py` under `/firmware`, not at board root. Enable Windows Bluetooth and run `uv run pico-bluetooth-display` (host Python 3.11+). The demo requests pairing with the first matching service; accept any Windows prompt for `PicoOLED`. Pairing uses Just Works; writes are not restricted to bonded clients. Expect `Night Drive` and a changing timer. Press Ctrl+C to disconnect. For hardware verification, also check reconnection and replace a long title with a short one to check clipping and stale pixels.
+
+## BLE protocol
+
+Service `f0b10000-7445-43ac-86ab-5caae741ea30`, characteristic `f0b10001-7445-43ac-86ab-5caae741ea30`. Subscribe to notifications first. Write one printable ASCII request with response (no newline, at most 32 bytes and within negotiated ATT payload; 20 bytes at default MTU). Wait for one notification before the next write.
+
+| Request | Reply |
+| --- | --- |
+| `layouts` | `music,status` |
+| `select music` | `OK`, clears all values even on reselection |
+| `slots` | `title,time` for music or `name,value` for status |
+| `title=Night Drive` | `OK`, updates one active slot |
+
+IDs are case-sensitive. Boot starts with blank music slots. Omitted slots retain their values across writes and disconnects. `title=` clears the title. Values after the first equals sign are clipped to 16 characters. Invalid requests and unknown IDs return `ERR` without changing the display.
+
+Hardware-free tests: `$env:PYTHONPATH='src'; python -m unittest discover -s tests`.

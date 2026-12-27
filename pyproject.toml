@@ -1,13 +1,13 @@
 [project]
 name = "pico-bluetooth-display"
 version = "0.1.0"
-description = "Add your description here"
+description = "Windows BLE demo for a Pico W OLED display"
 readme = "README.md"
 authors = [
     { name = "nyrocron", email = "dev@nyronet.de" }
 ]
-requires-python = ">=3.15"
-dependencies = []
+requires-python = ">=3.11"
+dependencies = ["bleak>=1,<3"]
 
 [project.scripts]
 pico-bluetooth-display = "pico_bluetooth_display:main"
