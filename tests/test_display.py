@@ -1,4 +1,5 @@
 import asyncio
+import builtins
 import sys
 import types
 import unittest
@@ -58,6 +59,31 @@ class DisplayTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncio.CancelledError):
                 await serve(self.layout)
         aioble.advertise.assert_awaited_once()
+
+    async def test_serve_recovers_from_idle_timeout_without_builtin_timeout_error(self):
+        connection = Mock()
+        connection.is_connected.return_value = True
+        context = AsyncMock()
+        context.__aenter__.return_value = connection
+        command = Mock()
+        command.written = AsyncMock(side_effect=[
+            asyncio.TimeoutError(), (connection, b'layouts'), asyncio.CancelledError(),
+        ])
+        aioble = types.ModuleType('aioble')
+        aioble.Service = Mock()
+        aioble.BufferedCharacteristic = Mock(return_value=command)
+        aioble.register_services = Mock()
+        aioble.advertise = AsyncMock(return_value=context)
+        bluetooth = types.ModuleType('bluetooth')
+        bluetooth.UUID = lambda value: value
+        namespace = dict(serve.__globals__)
+        namespace['__builtins__'] = dict(vars(builtins))
+        del namespace['__builtins__']['TimeoutError']
+        board_serve = types.FunctionType(serve.__code__, namespace)
+        with patch.dict(sys.modules, {'aioble': aioble, 'bluetooth': bluetooth}):
+            with self.assertRaises(asyncio.CancelledError):
+                await board_serve(self.layout)
+        command.notify.assert_called_once_with(connection, b'music,status')
 
     async def test_connect_does_not_request_pairing(self):
         bleak = types.ModuleType('bleak')

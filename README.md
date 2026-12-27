@@ -2,7 +2,7 @@
 
 This project aims to turn a Raspberry Pi Pico W running MicroPython into a Bluetooth display for a PC or smartphone. The client chooses a layout and sends values. The Pico W draws them on a 128 × 64 pixel OLED matrix driven by an SSD1309 controller.
 
-**Status:** Firmware and a Windows Bleak demo are implemented. BLE communication, wiring and live OLED updates still need hardware verification.
+**Status:** BLE communication and live OLED updates have been verified with a Pico W, Windows, and the wiring below.
 
 ## Project structure
 
@@ -21,11 +21,11 @@ For example, a music layout could show a track title above an elapsed time. If t
 
 ## Hardware and setup
 
-The target hardware is a Raspberry Pi Pico W and an SSD1309-based 128 × 64 OLED module. The driver uses SPI at 8 MHz, polarity 0 and phase 0, with separate chip-select, data/command, and reset pins. Wiring and pin assignments have not been confirmed.
+The target hardware is a Raspberry Pi Pico W and an SSD1309-based 128 × 64 OLED module. The driver uses SPI at 8 MHz, polarity 0 and phase 0, with separate chip-select, data/command, and reset pins.
 
 `SSD1309(spi, cs, dc, reset)` in `src/firmware/display.py` accepts an SPI object and pin objects, initializes the display, and provides MicroPython `framebuf.FrameBuffer` drawing methods. Draw into its 128 × 64 monochrome framebuffer and call `show()` to send the full buffer to the display. The driver requires MicroPython's `framebuf` and `time.sleep_ms`; it is not the host command or a complete firmware entry point.
 
-The example `main.py` uses SPI0 GP18 SCK, GP19 MOSI, GP17 CS, GP20 DC and GP21 reset. GP16 is reserved for MISO but left unconnected. Check your module's power requirements, common ground and pin assignments before connecting.
+The firmware uses SPI0 GP18 SCK, GP19 MOSI, GP20 OLED CS, GP21 DC and GP22 reset. GP17 is held high to deselect a BMP183 on the shared bus; GP16 is MISO for that sensor. Connect the OLED to 3V3 and ground, and set it to 4-wire SPI mode. Check your module's power requirements before connecting.
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) on the Windows host and flash current Pico W MicroPython. From the repository root in PowerShell with the board attached over USB, use `uvx` to run `mpremote` without installing it into the host project, install the full `aioble` package on the board, and copy the firmware:
 
@@ -49,6 +49,6 @@ Service `f0b10000-7445-43ac-86ab-5caae741ea30`, characteristic `f0b10001-7445-43
 | `slots` | `title,time` for music or `name,value` for status |
 | `title=Night Drive` | `OK`, updates one active slot |
 
-IDs are case-sensitive. Boot starts with blank music slots. Omitted slots retain their values across writes and disconnects. `title=` clears the title. Values after the first equals sign are clipped to 16 characters. Invalid requests and unknown IDs return `ERR` without changing the display.
+IDs are case-sensitive; the order of returned layouts and slots may vary. Boot starts with blank music slots. Omitted slots retain their values across writes and disconnects. `title=` clears the title. Values after the first equals sign are clipped to 16 characters. Invalid requests and unknown IDs return `ERR` without changing the display.
 
 Hardware-free tests (PowerShell, from the repository root): `$env:PYTHONPATH='src'; uv run python -m unittest discover -s tests`.

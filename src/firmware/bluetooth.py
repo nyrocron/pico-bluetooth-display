@@ -1,3 +1,5 @@
+import asyncio
+
 from firmware.layout import LAYOUTS
 
 SERVICE = 'f0b10000-7445-43ac-86ab-5caae741ea30'
@@ -38,7 +40,7 @@ async def serve(layout):
             while connection.is_connected():
                 try:
                     sender, packet = await command.written(timeout_ms=500)
-                except TimeoutError:
+                except asyncio.TimeoutError:
                     continue
                 if sender is connection and connection.is_connected():
                     reply = handle(layout, packet)
