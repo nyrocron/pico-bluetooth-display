@@ -18,7 +18,8 @@ def handle(layout, packet):
         return b'OK'
     if '=' in message:
         slot, value = message.split('=', 1)
-        if layout.update(slot, value):
+        label = slot.startswith('label ')
+        if layout.update(slot[6:] if label else slot, value, label):
             return b'OK'
     return b'ERR'
 

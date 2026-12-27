@@ -17,7 +17,19 @@ This project aims to turn a Raspberry Pi Pico W running MicroPython into a Bluet
 3. The client sends values for one or more slots. It only needs to send the values that changed.
 4. The Pico W keeps the latest value for each slot and redraws the selected layout using those values.
 
-For example, a music layout could show a track title above an elapsed time. If the client initially sends `Night Drive` and `0:42`, then updates only the time to `0:43`, the title stays on screen. The client doesn't need to send a new image or repeat the title.
+Each digit in a layout ID counts cells in one row, top to bottom. Slots run left to right, then down. Each cell shows a client-defined label above a centered value. Parentheses give visible value lengths; excess text is clipped on the right.
+
+| Layout | Upper row | Lower row |
+| --- | --- | --- |
+| `12` (default) | 3× `a` (5) | `b c` (7 each) |
+| `11` | 2× `a` (7) | 2× `b` (7) |
+| `22` | 2× `a b` (3 each) | `c d` (7 each) |
+| `33` | `a b c` (5 each) | `d e f` (5 each) |
+| `1` | 4× `a` (3) | — |
+| `21` | `a b` (7 each) | 2× `c` (7) |
+| `32` | `a b c` (5 each) | `d e` (7 each) |
+
+Labels fit 15, 7 or 5 characters in rows of one, two or three cells respectively. These IDs replace the older layouts and slots; update firmware and client together.
 
 ## Hardware and setup
 
@@ -36,7 +48,13 @@ uvx mpremote fs cp src/firmware/main.py :main.py
 uvx mpremote reset
 ```
 
-Keep `bluetooth.py` under `/firmware`, not at board root. Enable Windows Bluetooth and run `uv run pico-bluetooth-display` from the repository root; uv prepares the host environment and dependencies using Python 3.11 or newer. The demo connects to the first matching service without pairing. The connection is unauthenticated: nearby clients can write to the display. Expect `Night Drive` and a changing timer. Press Ctrl+C to disconnect. For hardware verification, also check reconnection and replace a long title with a short one to check clipping and stale pixels.
+Keep `bluetooth.py` under `/firmware`, not at board root.
+
+## Windows performance monitor
+
+Run [Libre Hardware Monitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases) with its remote web server enabled on port 8085. Restrict access to localhost and check that `http://127.0.0.1:8085/data.json` returns sensor data. Enable Windows Bluetooth and run `uv run pico-bluetooth-display` from the repository root. Press Ctrl+C to disconnect. The demo connects to the first matching service without pairing; nearby clients can write to the display.
+
+Layout `32` shows CPU, GPU and RAM usage above CPU and GPU temperatures in Celsius. The demo polls about once a second and sends only changes. `--` means the server or a recognized sensor is unavailable. The demo uses the first matching English sensor names. The new grids still need physical verification: check reconnection, switch layouts and replace long values with short ones to check clipping and stale pixels.
 
 ## BLE protocol
 
@@ -44,11 +62,12 @@ Service `f0b10000-7445-43ac-86ab-5caae741ea30`, characteristic `f0b10001-7445-43
 
 | Request | Reply |
 | --- | --- |
-| `layouts` | `music,status` |
-| `select music` | `OK`, clears all values even on reselection |
-| `slots` | `title,time` for music or `name,value` for status |
-| `title=Night Drive` | `OK`, updates one active slot |
+| `layouts` | `12,11,22,33,1,21,32` |
+| `select 32` | `OK`, resets labels and values even on reselection |
+| `slots` | `a,b,c,d,e` for `32` |
+| `label a=CPU` | `OK`, changes only the label |
+| `a=42%` | `OK`, updates one active value |
 
-IDs are case-sensitive; the order of returned layouts and slots may vary. Boot starts with blank music slots. Omitted slots retain their values across writes and disconnects. `title=` clears the title. Values after the first equals sign are clipped to 16 characters. Invalid requests and unknown IDs return `ERR` without changing the display.
+IDs are case-sensitive; discovery order may vary. Boot selects `12`. Values start blank and labels default to uppercase slot IDs. Omitted fields persist across writes and disconnects. `a=` clears a value; `label a=` clears its label. Firmware stores up to 16 characters after the first equals sign. Invalid requests and unknown IDs return `ERR` without changing the display.
 
 Hardware-free tests (PowerShell, from the repository root): `$env:PYTHONPATH='src'; uv run python -m unittest discover -s tests`.
