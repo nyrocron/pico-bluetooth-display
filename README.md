@@ -2,7 +2,7 @@
 
 This project aims to turn a Raspberry Pi Pico W running MicroPython into a Bluetooth display for a PC or smartphone. The client chooses a layout and sends values. The Pico W draws them on a 128 × 64 pixel OLED matrix driven by an SSD1309 controller.
 
-**Status:** Firmware and a Windows Bleak demo are implemented. Pairing, wiring and live OLED updates still need hardware verification.
+**Status:** Firmware and a Windows Bleak demo are implemented. BLE communication, wiring and live OLED updates still need hardware verification.
 
 ## Project structure
 
@@ -36,7 +36,7 @@ uvx mpremote fs cp src/firmware/main.py :main.py
 uvx mpremote reset
 ```
 
-Keep `bluetooth.py` under `/firmware`, not at board root. Enable Windows Bluetooth and run `uv run pico-bluetooth-display` from the repository root; uv prepares the host environment and dependencies using Python 3.11 or newer. The demo requests pairing with the first matching service; accept any Windows prompt for `PicoOLED`. Pairing uses Just Works; writes are not restricted to bonded clients. Expect `Night Drive` and a changing timer. Press Ctrl+C to disconnect. For hardware verification, also check reconnection and replace a long title with a short one to check clipping and stale pixels.
+Keep `bluetooth.py` under `/firmware`, not at board root. Enable Windows Bluetooth and run `uv run pico-bluetooth-display` from the repository root; uv prepares the host environment and dependencies using Python 3.11 or newer. The demo connects to the first matching service without pairing. The connection is unauthenticated: nearby clients can write to the display. Expect `Night Drive` and a changing timer. Press Ctrl+C to disconnect. For hardware verification, also check reconnection and replace a long title with a short one to check clipping and stale pixels.
 
 ## BLE protocol
 

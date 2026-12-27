@@ -1,8 +1,10 @@
 import asyncio
+import sys
+import types
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
-from firmware.bluetooth import COMMAND, SERVICE, handle
+from firmware.bluetooth import COMMAND, SERVICE, handle, serve
 from firmware.layout import Layout
 import pico_bluetooth_display as host
 
@@ -42,3 +44,28 @@ class DisplayTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncio.CancelledError):
                 await host.demo(client)
         self.assertEqual(self.layout.values, {'title': 'Night Drive', 'time': '0:01'})
+
+    async def test_serve_starts_without_bond_configuration(self):
+        aioble = types.ModuleType('aioble')
+        aioble.Service = Mock()
+        aioble.BufferedCharacteristic = Mock()
+        aioble.register_services = Mock()
+        aioble.advertise = AsyncMock(side_effect=asyncio.CancelledError)
+        bluetooth = types.ModuleType('bluetooth')
+        bluetooth.UUID = lambda value: value
+        bluetooth.BLE = Mock(side_effect=AssertionError('unexpected BLE configuration'))
+        with patch.dict(sys.modules, {'aioble': aioble, 'bluetooth': bluetooth}):
+            with self.assertRaises(asyncio.CancelledError):
+                await serve(self.layout)
+        aioble.advertise.assert_awaited_once()
+
+    async def test_connect_does_not_request_pairing(self):
+        bleak = types.ModuleType('bleak')
+        device = object()
+        bleak.BleakScanner = Mock()
+        bleak.BleakScanner.find_device_by_filter = AsyncMock(return_value=device)
+        client = AsyncMock()
+        bleak.BleakClient = Mock(return_value=client)
+        with patch.dict(sys.modules, {'bleak': bleak}), patch.object(host, 'demo', new_callable=AsyncMock):
+            await host.connect()
+        bleak.BleakClient.assert_called_once_with(device, timeout=60)

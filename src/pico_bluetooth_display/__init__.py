@@ -37,7 +37,7 @@ async def connect():
     )
     if device is None:
         raise RuntimeError('No PicoOLED service found')
-    async with BleakClient(device, pair=True, timeout=60) as client:
+    async with BleakClient(device, timeout=60) as client:
         await demo(client)
 
 

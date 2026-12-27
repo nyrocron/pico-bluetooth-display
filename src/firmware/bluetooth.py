@@ -31,7 +31,6 @@ async def serve(layout):
         capture=True, max_len=33,
     )
     aioble.register_services(service)
-    bluetooth.BLE().config(bond=True, mitm=False, io=3)
     while True:
         async with await aioble.advertise(
             250_000, name='PicoOLED', services=[bluetooth.UUID(SERVICE)]
