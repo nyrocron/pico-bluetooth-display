@@ -27,17 +27,16 @@ The target hardware is a Raspberry Pi Pico W and an SSD1309-based 128 × 64 OLED
 
 The example `main.py` uses SPI0 GP18 SCK, GP19 MOSI, GP17 CS, GP20 DC and GP21 reset. GP16 is reserved for MISO but left unconnected. Check your module's power requirements, common ground and pin assignments before connecting.
 
-Flash current Pico W MicroPython. From the repository root in PowerShell with the board attached over USB, install the full `aioble` package and copy the firmware:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) on the Windows host and flash current Pico W MicroPython. From the repository root in PowerShell with the board attached over USB, use `uvx` to run `mpremote` without installing it into the host project, install the full `aioble` package on the board, and copy the firmware:
 
 ```powershell
-python -m pip install mpremote
-mpremote mip install aioble
-mpremote fs cp -r src/firmware :
-mpremote fs cp src/firmware/main.py :main.py
-mpremote reset
+uvx mpremote mip install aioble
+uvx mpremote fs cp -r src/firmware :
+uvx mpremote fs cp src/firmware/main.py :main.py
+uvx mpremote reset
 ```
 
-Keep `bluetooth.py` under `/firmware`, not at board root. Enable Windows Bluetooth and run `uv run pico-bluetooth-display` (host Python 3.11+). The demo requests pairing with the first matching service; accept any Windows prompt for `PicoOLED`. Pairing uses Just Works; writes are not restricted to bonded clients. Expect `Night Drive` and a changing timer. Press Ctrl+C to disconnect. For hardware verification, also check reconnection and replace a long title with a short one to check clipping and stale pixels.
+Keep `bluetooth.py` under `/firmware`, not at board root. Enable Windows Bluetooth and run `uv run pico-bluetooth-display` from the repository root; uv prepares the host environment and dependencies using Python 3.11 or newer. The demo requests pairing with the first matching service; accept any Windows prompt for `PicoOLED`. Pairing uses Just Works; writes are not restricted to bonded clients. Expect `Night Drive` and a changing timer. Press Ctrl+C to disconnect. For hardware verification, also check reconnection and replace a long title with a short one to check clipping and stale pixels.
 
 ## BLE protocol
 
@@ -52,4 +51,4 @@ Service `f0b10000-7445-43ac-86ab-5caae741ea30`, characteristic `f0b10001-7445-43
 
 IDs are case-sensitive. Boot starts with blank music slots. Omitted slots retain their values across writes and disconnects. `title=` clears the title. Values after the first equals sign are clipped to 16 characters. Invalid requests and unknown IDs return `ERR` without changing the display.
 
-Hardware-free tests: `$env:PYTHONPATH='src'; python -m unittest discover -s tests`.
+Hardware-free tests (PowerShell, from the repository root): `$env:PYTHONPATH='src'; uv run python -m unittest discover -s tests`.
